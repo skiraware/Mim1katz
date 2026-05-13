@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mimi2Table - Mimikatz Parser</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        transition:
+          background-color 0.2s ease,
+          border-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      /* light mode (default) */
+      :root {
+        --bg-body: #ffffff;
+        --bg-app: #ffffff;
+        --border-main: #e0e0e0;
+        --text-primary: #1a1a1a;
+        --text-secondary: #5a5a5a;
+        --bg-panel: #f8f8f8;
+        --bg-panel-header: #f0f0f0;
+        --bg-input: #ffffff;
+        --border-input: #cccccc;
+        --button-bg: #eeeeee;
+        --button-border: #aaaaaa;
+        --button-hover: #dddddd;
+        --table-border: #ddd;
+        --table-header: #efefef;
+        --highlight: #e8f0fe;
+        --highlight-text: #1967d2;
+      }
+
+      /* dark mode */
+      body.dark {
+        --bg-body: #000000;
+        --bg-app: #000000;
+        --border-main: #2a2a2a;
+        --text-primary: #dddddd;
+        --text-secondary: #888888;
+        --bg-panel: #0a0a0a;
+        --bg-panel-header: #0c0c0c;
+        --bg-input: #010101;
+        --border-input: #333333;
+        --button-bg: #1a1a1a;
+        --button-border: #3a3a3a;
+        --button-hover: #2a2a2a;
+        --table-border: #333;
+        --table-header: #111;
+        --highlight: #1a2333;
+        --highlight-text: #8ab4f8;
+      }
+
+      body {
+        background: var(--bg-body);
+        font-family: "SF Mono", "Fira Code", "Courier New", monospace;
+        padding: 2rem 1.5rem;
+        color: var(--text-primary);
+      }
+
+      .app {
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+
+      .header {
+        border-bottom: 1px solid var(--border-main);
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 400;
+        letter-spacing: -0.5px;
+      }
+
+      .theme-toggle {
+        background: var(--button-bg);
+        border: 1px solid var(--button-border);
+        padding: 6px 14px;
+        border-radius: 30px;
+        font-family: monospace;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--text-primary);
+        cursor: pointer;
+      }
+
+      .theme-toggle:hover {
+        background: var(--button-hover);
+        border-color: var(--text-secondary);
+      }
+
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        gap: 1.8rem;
+      }
+
+      .panel {
+        background: var(--bg-panel);
+        border: 1px solid var(--border-input);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .panel-header {
+        padding: 0.8rem 1rem;
+        background: var(--bg-panel-header);
+        border-bottom: 1px solid var(--border-input);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: bold;
+        color: var(--text-secondary);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      textarea {
+        background: var(--bg-input);
+        color: var(--text-primary);
+        font-family: "SF Mono", "Fira Code", monospace;
+        font-size: 0.8rem;
+        line-height: 1.5;
+        padding: 1rem;
+        border: none;
+        width: 100%;
+        min-height: 250px;
+        outline: none;
+        resize: vertical;
+      }
+
+      .table-container {
+        padding: 1rem;
+        background: var(--bg-input);
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+        text-align: left;
+      }
+
+      th,
+      td {
+        padding: 10px;
+        border: 1px solid var(--table-border);
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--table-header);
+        font-weight: bold;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+      }
+
+      .password-cell {
+        color: var(--highlight-text);
+        background: var(--highlight);
+        font-weight: bold;
+      }
+
+      .hash-cell {
+        font-family: "Courier New", Courier, monospace;
+        letter-spacing: 0.5px;
+      }
+
+      .btn-copy {
+        background: transparent;
+        border: 1px solid var(--button-border);
+        color: var(--text-primary);
+        padding: 4px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-family: monospace;
+        font-size: 0.7rem;
+      }
+      .btn-copy:hover {
+        background: var(--button-hover);
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="header">
+        <h1>// Mimi2Table</h1>
+        <button id="darkModeToggle" class="theme-toggle">
+          🌓 toggle theme
+        </button>
+      </div>
+
+      <div class="workspace">
+        <div class="panel">
+          <div class="panel-header">
+            <span
+              >INPUT: Paste sekurlsa::logonpasswords, lsadump::sam, or
+              lsadump::cache output</span
+            >
+          </div>
+          <textarea
+            id="inputArea"
+            placeholder="Paste your Mimikatz dump here..."
+          ></textarea>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>OUTPUT TABLE (Cleaned & Merged Profiles)</span>
+            <div class="actions">
+              <button id="copyUserHashBtn" class="btn-copy">
+                Copy User:Hash List
+              </button>
+              <button id="copyBtn" class="btn-copy">Copy Table</button>
+            </div>
+          </div>
+          <div class="table-container" id="tableContainer"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Theme Toggle Logic
+      const toggleBtn = document.getElementById("darkModeToggle");
+      if (
+        localStorage.getItem("theme") === "dark" ||
+        (!localStorage.getItem("theme") &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches)
+      ) {
+        document.body.classList.add("dark");
+      }
+      toggleBtn.addEventListener("click", () => {
+        document.body.classList.toggle("dark");
+        localStorage.setItem(
+          "theme",
+          document.body.classList.contains("dark") ? "dark" : "light",
+        );
+      });
+
+      const inputArea = document.getElementById("inputArea");
+      const tableContainer = document.getElementById("tableContainer");
+      let extractedHashes = []; // Store User:Hash pairs
+
+      function processMimikatz() {
+        const text = inputArea.value;
+        if (!text.trim()) {
+          tableContainer.innerHTML = "";
+          extractedHashes = [];
+          return;
+        }
+
+        const lines = text.split(/\r?\n/);
+        const credMap = {};
+
+        let currentBlock = {};
+        let globalDomain = "";
+
+        // This regex detects strings that are just sequences of hex chars (often seen in Kerberos keys/secrets)
+        const isHexPattern = /^([0-9a-fA-F]{2}\s*)+$/;
+
+        function flushBlock() {
+          // Include users if they have a password, an NTLM hash, OR if they were flagged with hasCache
+          if (
+            currentBlock.user &&
+            currentBlock.user !== "(null)" &&
+            (currentBlock.ntlm ||
+              currentBlock.password ||
+              currentBlock.hasCache)
+          ) {
+            let domainKey = currentBlock.domain || globalDomain || "UNKNOWN";
+            let key = `${domainKey.toLowerCase()}\\${currentBlock.user.toLowerCase()}`;
+
+            if (!credMap[key]) {
+              credMap[key] = { ...currentBlock, domain: domainKey };
+            } else {
+              if (currentBlock.sid) credMap[key].sid = currentBlock.sid;
+              if (currentBlock.ntlm) credMap[key].ntlm = currentBlock.ntlm;
+              if (currentBlock.password)
+                credMap[key].password = currentBlock.password;
+              if (currentBlock.domain && currentBlock.domain !== "UNKNOWN")
+                credMap[key].domain = currentBlock.domain;
+            }
+          }
+          currentBlock = {};
+        }
+
+        for (let line of lines) {
+          let t = line.trim();
+
+          // Catch global domains in lsadump output
+          let gDom = t.match(/^Domain\s*:\s*(.*)/i);
+          if (gDom && !t.includes("FQDN") && !t.startsWith("*")) {
+            globalDomain = gDom[1].trim();
+          }
+
+          // Block Separators
+          if (
+            t.startsWith("Authentication Id") ||
+            t.startsWith("RID  :") ||
+            t.startsWith("Session") ||
+            t.startsWith("[NL$")
+          ) {
+            flushBlock();
+          }
+
+          // --- SEKURLSA GLOBAL PARSING ---
+          let u1 = t.match(/^User Name\s*:\s*(.*)/i);
+          if (u1 && u1[1] !== "(null)") currentBlock.user = u1[1].trim();
+
+          let d1 = t.match(/^Domain\s*:\s*(.*)/i);
+          if (
+            d1 &&
+            d1[1] !== "(null)" &&
+            !t.startsWith("*") &&
+            !t.includes("FQDN")
+          )
+            currentBlock.domain = d1[1].trim();
+
+          let sid = t.match(/^SID\s*:\s*(.*)/i);
+          if (sid && sid[1] !== "(null)") currentBlock.sid = sid[1].trim();
+
+          // --- LSADUMP GLOBAL PARSING ---
+          let u2 = t.match(/^User\s*:\s*(.*)/i);
+          if (u2 && u2[1] !== "(null)") {
+            if (u2[1].includes("\\")) {
+              let parts = u2[1].split("\\");
+              currentBlock.domain = parts[0].trim();
+              currentBlock.user = parts[1].trim();
+            } else {
+              currentBlock.user = u2[1].trim();
+            }
+          }
+
+          let rid = t.match(/^RID\s*:\s*(.*)/i);
+          if (rid && !currentBlock.sid)
+            currentBlock.sid = "RID: " + rid[1].trim();
+
+          let hNtlm = t.match(/^Hash NTLM\s*:\s*(.*)/i);
+          if (hNtlm && hNtlm[1] !== "(null)")
+            currentBlock.ntlm = hNtlm[1].trim();
+
+          // Handle lsadump::cache
+          let msCache = t.match(/^MsCacheV2\s*:\s*(.*)/i);
+          if (msCache && msCache[1] !== "(null)") {
+            currentBlock.hasCache = true; // Mark that we found data for this user, but don't store it as NTLM
+          }
+
+          // --- SEKURLSA INNER BLOCK PARSING ---
+          let u3 = t.match(/^\*\s*Username\s*:\s*(.*)/i);
+          if (u3 && u3[1] !== "(null)") currentBlock.user = u3[1].trim();
+
+          let d3 = t.match(/^\*\s*Domain\s*:\s*(.*)/i);
+          if (d3 && d3[1] !== "(null)") currentBlock.domain = d3[1].trim();
+
+          let nNtlm = t.match(/^\*\s*NTLM\s*:\s*(.*)/i);
+          if (nNtlm && nNtlm[1] !== "(null)")
+            currentBlock.ntlm = nNtlm[1].trim();
+
+          let pPass = t.match(/^\*\s*Password\s*:\s*(.*)/i);
+          if (pPass && pPass[1] !== "(null)") {
+            // Check if the matched "password" is just a long hex string (common in machine account keys)
+            if (!isHexPattern.test(pPass[1])) {
+              currentBlock.password = pPass[1].trim();
+            }
+          }
+        }
+
+        flushBlock();
+
+        const finalCreds = Object.values(credMap);
+        extractedHashes = []; // Reset list
+
+        if (finalCreds.length === 0) {
+          tableContainer.innerHTML =
+            '<span style="color:var(--text-secondary)">No valid credentials (NTLM, Cache, or Passwords) found in dump.</span>';
+          return;
+        }
+
+        let tableHTML = `
+          <table id="resultTable">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Username</th>
+                <th>Plain Password</th>
+                <th>NTLM Hash</th>
+                <th>SID / RID</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        finalCreds.forEach((c) => {
+          let passClass = c.password ? "password-cell" : "";
+          tableHTML += `
+              <tr>
+                <td><strong>${c.domain || ""}</strong></td>
+                <td>${c.user || ""}</td>
+                <td class="${passClass}">${c.password || ""}</td>
+                <td class="hash-cell">${c.ntlm || ""}</td>
+                <td>${c.sid || ""}</td>
+              </tr>
+            `;
+
+          // Build the User:Hash list for cracking
+          if (c.user && c.ntlm) {
+            extractedHashes.push(`${c.user}:${c.ntlm}`);
+          }
+        });
+
+        tableHTML += `</tbody></table>`;
+        tableContainer.innerHTML = tableHTML;
+      }
+
+      inputArea.addEventListener("input", processMimikatz);
+
+      // Copy Table to Clipboard
+      document.getElementById("copyBtn").addEventListener("click", () => {
+        const elTable = document.getElementById("resultTable");
+        if (!elTable) return;
+
+        const range = document.createRange();
+        range.selectNode(elTable);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+
+        try {
+          document.execCommand("copy");
+          const btn = document.getElementById("copyBtn");
+          btn.innerText = "Copied Table!";
+          setTimeout(() => (btn.innerText = "Copy Table"), 1500);
+        } catch (err) {
+          console.error("Unable to copy");
+        }
+        window.getSelection().removeAllRanges();
+      });
+
+      // Copy User:Hash List to Clipboard
+      document
+        .getElementById("copyUserHashBtn")
+        .addEventListener("click", () => {
+          if (extractedHashes.length === 0) return;
+          const hashText = extractedHashes.join("\n");
+
+          const tempTextArea = document.createElement("textarea");
+          tempTextArea.value = hashText;
+          document.body.appendChild(tempTextArea);
+          tempTextArea.select();
+
+          try {
+            document.execCommand("copy");
+            const btn = document.getElementById("copyUserHashBtn");
+            btn.innerText = "Copied Hashes!";
+            setTimeout(() => (btn.innerText = "Copy User:Hash List"), 1500);
+          } catch (err) {
+            console.error("Unable to copy hashes");
+          }
+          document.body.removeChild(tempTextArea);
+        });
+    </script>
+  </body>
+</html>
